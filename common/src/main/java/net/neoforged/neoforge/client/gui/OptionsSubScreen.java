@@ -46,8 +46,8 @@ public class OptionsSubScreen extends Screen {
         this.doneButton = null;
         this.undoButton = null;
         this.resetButton = null;
-        this.list = new ConfigOptionsList(this.minecraft, this.width, this.height - HEADER_HEIGHT - FOOTER_HEIGHT,
-                HEADER_HEIGHT, ConfigScreenPortConfig.ROW_HEIGHT.get());
+        this.list = new ConfigOptionsList(this.minecraft, this.width, this.height, HEADER_HEIGHT,
+                this.height - FOOTER_HEIGHT, ConfigScreenPortConfig.ROW_HEIGHT.get());
         this.addRenderableWidget(this.list);
         this.addOptions();
         this.createFooter();

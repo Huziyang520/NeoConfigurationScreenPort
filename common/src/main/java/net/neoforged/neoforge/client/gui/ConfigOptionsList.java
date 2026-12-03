@@ -25,11 +25,12 @@ import net.minecraft.client.gui.narration.NarratableEntry;
 public class ConfigOptionsList extends ContainerObjectSelectionList<ConfigOptionsList.Entry> {
 
     /**
-     * The 1.20.1 list takes {@code (minecraft, width, height, y0, y1, itemHeight)}: y1 is passed
-     * verbatim (it drives the visible window) and itemHeight is the last argument.
+     * Vanilla argument order is {@code (minecraft, width, screenHeight, y0, y1, itemHeight)}: the
+     * list repaints the screen strip below y1 up to {@code height}, so that value must be the
+     * screen height, never the viewport height.
      */
-    public ConfigOptionsList(Minecraft minecraft, int width, int height, int y, int itemHeight) {
-        super(minecraft, width, height, y, y + height, itemHeight);
+    public ConfigOptionsList(Minecraft minecraft, int width, int screenHeight, int top, int bottom, int itemHeight) {
+        super(minecraft, width, screenHeight, top, bottom, itemHeight);
     }
 
     public void addSmall(@Nullable AbstractWidget first, @Nullable AbstractWidget second) {
