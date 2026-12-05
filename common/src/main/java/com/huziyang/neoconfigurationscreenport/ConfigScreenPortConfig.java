@@ -5,6 +5,7 @@
 
 package com.huziyang.neoconfigurationscreenport;
 
+import com.huziyang.neoconfigurationscreenport.api.ListElements;
 import java.util.List;
 import net.minecraftforge.common.ForgeConfigSpec;
 
@@ -27,6 +28,8 @@ public final class ConfigScreenPortConfig {
         HIDDEN_FILES = builder.comment("Config file names that are not listed.").defineList("hiddenFiles", List.of(), entry -> entry instanceof String);
         builder.pop();
         CLIENT_SPEC = builder.build();
+        // 1.20.1 cannot infer a list element type from an empty default, so register the template explicitly.
+        ListElements.register(ConfigScreenPort.MOD_ID, "screen.hiddenFiles", () -> "", 0, Integer.MAX_VALUE);
     }
 
     private ConfigScreenPortConfig() {
