@@ -46,14 +46,12 @@ import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.ProgressScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
-import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.data.models.blockstates.PropertyDispatch.QuadFunction;
 import net.minecraft.data.models.blockstates.PropertyDispatch.TriFunction;
@@ -405,7 +403,8 @@ public final class ConfigurationScreen extends OptionsSubScreen {
     // direct copy from PauseScreen (which has the best implementation), sadly it's not really accessible
     private void onDisconnect() {
         boolean flag = this.minecraft.isLocalServer();
-        ServerData serverdata = this.minecraft.getCurrentServer();
+        // Neo Configuration Screen Port: 1.20.1 exposes Minecraft.isConnectedToRealms(), ServerData has no isRealm()
+        boolean connectedToRealms = this.minecraft.isConnectedToRealms();
         this.minecraft.level.disconnect();
         if (flag) {
             this.minecraft.clearLevel(new ProgressScreen(true));
@@ -416,7 +415,7 @@ public final class ConfigurationScreen extends OptionsSubScreen {
         TitleScreen titlescreen = new TitleScreen();
         if (flag) {
             this.minecraft.setScreen(titlescreen);
-        } else if (false) {
+        } else if (connectedToRealms) {
             this.minecraft.setScreen(new RealmsMainScreen(titlescreen));
         } else {
             this.minecraft.setScreen(new JoinMultiplayerScreen(titlescreen));
@@ -837,7 +836,8 @@ public final class ConfigurationScreen extends OptionsSubScreen {
                     .withValues(CycleButton.ValueListSupplier.create(values))
                     .displayOnlyValue()
                     .withInitialValue(initial)
-                    .create(0, 0, Button.DEFAULT_WIDTH, Button.DEFAULT_HEIGHT, Component.empty(), (pressedButton, newValue) -> {
+                    // Neo Configuration Screen Port: caption keeps the option name for narration, the label still shows only the value
+                    .create(0, 0, Button.DEFAULT_WIDTH, Button.DEFAULT_HEIGHT, getTranslationComponent(key), (pressedButton, newValue) -> {
                         undoManager.add(v -> {
                             target.accept(v);
                             onChanged(key);
@@ -858,13 +858,24 @@ public final class ConfigurationScreen extends OptionsSubScreen {
 
         @Nullable
         protected <T extends Enum<T>> Element createEnumValue(final String key, final ValueSpec spec, final Supplier<T> source, final Consumer<T> target) {
+            // Neo Configuration Screen Port: a constant with a class body is an anonymous subclass, so its runtime
+            // class has no enum constants; the spec (or the declaring class) names the enum instead
+            final T current = source.get();
+            final Class<?> enumClass = spec != null && spec.getClazz() != null && spec.getClazz().isEnum()
+                    ? spec.getClazz()
+                    : current != null ? current.getDeclaringClass() : null;
+            if (enumClass == null || enumClass.getEnumConstants() == null) {
+                return null;
+            }
             @SuppressWarnings("unchecked")
-            final Class<T> clazz = (Class<T>) source.get().getClass();
-            assert clazz != null;
-
-            final List<T> list = Arrays.stream(clazz.getEnumConstants()).filter(value -> spec == null || spec.test(value)).toList();
-
-            return createCycleValue(key, list, source.get(), ConfigurationSectionScreen::enumName, source, target);
+            final List<T> list = (List<T>) Arrays.stream(enumClass.getEnumConstants())
+                    .filter(value -> spec == null || spec.test(value))
+                    .toList();
+            if (list.isEmpty()) {
+                return null;
+            }
+            final T initial = current != null && list.contains(current) ? current : list.get(0);
+            return createCycleValue(key, list, initial, ConfigurationSectionScreen::enumName, source, target);
         }
 
         /**
@@ -941,7 +952,9 @@ public final class ConfigurationScreen extends OptionsSubScreen {
                     parser.apply(newValueString);
                     return true;
                 } catch (final NumberFormatException e) {
-                    return isPartialNumber(newValueString, (range == null || ValueRanges.<T>min(range).compareTo(zero) < 0));
+                    // Neo Configuration Screen Port: an unreadable range minimum must not throw while typing
+                    final T minimum = range != null ? ValueRanges.<T>min(range) : null;
+                    return isPartialNumber(newValueString, minimum == null || minimum.compareTo(zero) < 0);
                 }
             });
             applyTooltip(box, getTooltipComponent(key, range));
@@ -1224,21 +1237,34 @@ public final class ConfigurationScreen extends OptionsSubScreen {
         /** The default the screen can append, or null when the element type is not one it can edit. */
         @Nullable
         protected Supplier<?> guessElementFactory() {
-            Class<?> type = null;
+            Object sample = null;
             for (final T value : cfgList) {
                 if (value != null) {
-                    type = value.getClass();
+                    sample = value;
                     break;
                 }
             }
-            if (type == null) {
+            if (sample == null) {
                 for (final T value : valueList.getDefault()) {
                     if (value != null) {
-                        type = value.getClass();
+                        sample = value;
                         break;
                     }
                 }
             }
+            if (sample == null) {
+                return null;
+            }
+            // Neo Configuration Screen Port: an enum constant with a class body is an anonymous subclass, so the
+            // declaring class has to supply the template
+            if (sample instanceof Enum<?> enumValue) {
+                final Object[] constants = enumValue.getDeclaringClass().getEnumConstants();
+                if (constants == null || constants.length == 0) {
+                    return null;
+                }
+                return () -> constants[0];
+            }
+            final Class<?> type = sample.getClass();
             if (type == String.class) {
                 return () -> "";
             }
@@ -1587,7 +1613,7 @@ public final class ConfigurationScreen extends OptionsSubScreen {
 
             @Override
             protected void updateWidgetNarration(final NarrationElementOutput pNarrationElementOutput) {
-                // TODO I have no idea. Help?
+                // The row is a single widget; its buttons narrate themselves.
             }
         }
     }
