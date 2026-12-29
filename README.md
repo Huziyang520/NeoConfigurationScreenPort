@@ -1,4 +1,4 @@
-![Neo Configuration Screen Port](https://raw.githubusercontent.com/Huziyang520/NeoConfigurationScreenPort/main/icon.png)
+![Neo Configuration Screen Port](https://raw.githubusercontent.com/Huziyang520/NeoConfigurationScreenPort/main/common/src/main/resources/icon.png)
 
 # Neo Configuration Screen Port
 
@@ -50,7 +50,9 @@ layout. The call belongs on the client: this game version has no `@Mod(dist = ..
 `FMLEnvironment.dist == Dist.CLIENT` or keep it in a client only class.
 
 A list accepts new entries of the element type its default value uses. Register a template when that is
-not enough: `ListElements.register(MOD_ID, "path.to.key", () -> "", 0, 64)`.
+not enough: `ListElements.register(MOD_ID, "path.to.key", () -> "", 0, 64)`. The key is the full config
+path, so it includes every `builder.push(...)` section — a `hiddenFiles` list under `push("screen")` is
+registered as `screen.hiddenFiles`; update the key when you change the pushed sections.
 
 Translation keys follow NeoForge's scheme: `<mod id>.configuration.<path>` for values,
 `<mod id>.configuration.title` for the title of a config file and
@@ -77,7 +79,9 @@ only: do not put it into an instance's `mods` folder and do not ship it.
 - There is no startup config type, so a value that only takes effect after a game restart shows the
   restart hint instead of a separate startup screen.
 - A list only accepts new entries whose type its default value reveals. Register a template with
-  `ListElements.register` when the default does not reveal the type, or when the list has size limits.
+  `ListElements.register` when the default does not reveal the type, or when the list has size limits;
+  the key is the full config path. A list left without a usable element type logs a warning in a
+  development workspace.
 - On Fabric the screen needs [Forge Config API Port](https://github.com/Fuzss/forge-config-api-port)
   installed, and the config button is the one Mod Menu adds.
 
@@ -142,7 +146,9 @@ ConfigScreenRegistration.register(MOD_ID);
 `FMLEnvironment.dist == Dist.CLIENT` 判断，或放进只在客户端加载的类里。
 
 列表的新条目沿用默认值的元素类型；不够用时再登记模板：
-`ListElements.register(MOD_ID, "path.to.key", () -> "", 0, 64)`。
+`ListElements.register(MOD_ID, "path.to.key", () -> "", 0, 64)`。键是完整配置路径，含
+`builder.push(...)` 的每一段——例如 `push("screen")` 下的 `hiddenFiles` 要登记为 `screen.hiddenFiles`；
+改了 push 分段就要同步改这个键。
 
 翻译键沿用 NeoForge 的规则：值是 `<模组 id>.configuration.<路径>`，标题是
 `<模组 id>.configuration.title`，文件总览里的一行是 `<模组 id>.configuration.section.<文件名>`。
@@ -167,7 +173,7 @@ Fabric 的 dev jar 由 Loom 输出在 `fabric/build/devlibs`。`-dev` jar 只用
 
 - 这里没有启动期配置类型：只在重启游戏后生效的值会显示重启提示，而不是单独的启动期界面。
 - 列表只能新增“默认值能看出元素类型”的条目；看不出来或列表有条数限制时，用 `ListElements.register`
-  登记模板。
+  登记模板（键用完整配置路径）。始终没有可用元素类型的列表会在开发环境打一条 warning。
 - Fabric 端需要安装 [Forge Config API Port](https://github.com/Fuzss/forge-config-api-port)，配置按钮
   由 Mod Menu 提供。
 

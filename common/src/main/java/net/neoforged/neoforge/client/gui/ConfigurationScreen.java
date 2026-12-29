@@ -1118,6 +1118,9 @@ public final class ConfigurationScreen extends OptionsSubScreen {
     public static class ConfigurationListScreen<T> extends ConfigurationSectionScreen {
         protected final String key;
         protected final ValueSpec spec;
+        private static final Logger LOGGER = LogManager.getLogger();
+        // Warn once per list: rebuild() asks listElementSpec() again on every rebuild.
+        private static final Set<String> WARNED_LIST_KEYS = new HashSet<>();
 
         // the original data
         protected final ForgeConfigSpec.ConfigValue<List<T>> valueList;
@@ -1223,15 +1226,26 @@ public final class ConfigurationScreen extends OptionsSubScreen {
 
         /**
          * The template for a new entry. A registered one wins; otherwise it comes from the element type of the
-         * default value, which covers every list of a type this screen can edit.
+         * default value, or from the value spec when the default is empty.
          */
         protected ListElements.Spec listElementSpec() {
-            final Optional<ListElements.Spec> registered =
-                    ListElements.lookup(context.modId, String.join(".", context.makeKeyList(key)));
+            final String keyPath = String.join(".", context.makeKeyList(key));
+            final Optional<ListElements.Spec> registered = ListElements.lookup(context.modId, keyPath);
             if (registered.isPresent()) {
                 return registered.get();
             }
-            return new ListElements.Spec(guessElementFactory(), 0, Integer.MAX_VALUE);
+            Supplier<?> factory = guessElementFactory();
+            if (factory == null) {
+                factory = guessEmptyElementFactory();
+            }
+            if (factory == null && ModLists.isDevelopmentEnvironment() && WARNED_LIST_KEYS.add(context.modId + "." + keyPath)) {
+                // 1.20.1 cannot infer a list element type from an empty default; the full path points at the fix
+                LOGGER.warn("Dev warning - No list element template for {}.{}: its default value reveals no element "
+                                + "type, so its screen has no add button. Register one with "
+                                + "ListElements.register(\"{}\", \"{}\", <supplier>).",
+                        context.modId, keyPath, context.modId, keyPath);
+            }
+            return new ListElements.Spec(factory, 0, Integer.MAX_VALUE);
         }
 
         /** The default the screen can append, or null when the element type is not one it can edit. */
@@ -1281,6 +1295,42 @@ public final class ConfigurationScreen extends OptionsSubScreen {
                 return () -> Boolean.FALSE;
             }
             return null;
+        }
+
+        /**
+         * The element type an empty default hides. 1.20.1 has no element-level check, so the whole-list
+         * validator is asked whether it accepts a list holding a plain value of that type.
+         */
+        @Nullable
+        private Supplier<?> guessEmptyElementFactory() {
+            if (spec == null) {
+                return null;
+            }
+            if (acceptsListOf("")) {
+                return () -> "";
+            }
+            if (acceptsListOf(0)) {
+                return () -> 0;
+            }
+            if (acceptsListOf(0L)) {
+                return () -> 0L;
+            }
+            if (acceptsListOf(0.0D)) {
+                return () -> 0.0D;
+            }
+            if (acceptsListOf(Boolean.FALSE)) {
+                return () -> Boolean.FALSE;
+            }
+            return null;
+        }
+
+        private boolean acceptsListOf(final Object sample) {
+            try {
+                return spec.test(List.of(sample));
+            } catch (final RuntimeException e) {
+                // An element validator that casts before checking the type rejects the sample by throwing.
+                return false;
+            }
         }
 
         /**

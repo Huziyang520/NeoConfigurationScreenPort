@@ -15,6 +15,9 @@ import java.util.function.Supplier;
  * <p>
  * Unregistered lists fall back to the element type of their default value, so a list of strings needs nothing.
  * Register only what that guess cannot cover: another element type, an empty default, or a size limit.
+ * <p>
+ * The key path is the full config path, including every section pushed with {@code builder.push(...)}:
+ * a list under {@code push("screen")} named {@code hiddenFiles} is {@code "screen.hiddenFiles"}.
  */
 public final class ListElements {
 
